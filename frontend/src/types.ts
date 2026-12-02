@@ -1,12 +1,14 @@
 export interface UserSummary {
   id: number;
   username: string;
+  email?: string;
   bio: string;
   avatar_color: string;
   followers_count: number;
   following_count: number;
   posts_count: number;
   is_following: boolean;
+  is_admin?: boolean;
 }
 
 export interface CommentItem {

@@ -38,7 +38,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   register: (payload: { username: string; password: string; email?: string; bio?: string }) =>
-    request<{ token: string; user: any }>('/auth/register/', {
+    request<{ otp_required?: boolean; email?: string; message?: string; token?: string; user?: any }>(
+      '/auth/register/',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  verifyOtp: (payload: { email: string; otp: string }) =>
+    request<{ token: string; user: any }>('/auth/verify-otp/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  resendOtp: (payload: { email: string }) =>
+    request<{ message: string }>('/auth/resend-otp/', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

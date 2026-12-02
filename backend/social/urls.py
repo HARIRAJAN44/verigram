@@ -4,6 +4,8 @@ from . import views
 urlpatterns = [
     # Auth
     path('auth/register/', views.register_view, name='register'),
+    path('auth/verify-otp/', views.verify_otp_view, name='verify-otp'),
+    path('auth/resend-otp/', views.resend_otp_view, name='resend-otp'),
     path('auth/login/', views.login_view, name='login'),
     path('auth/me/', views.me_view, name='me'),
 

@@ -57,7 +57,7 @@ export function PostCard({
   const renderBanner = () => {
     const status = post.verification_status;
     let icon = <HelpCircle size={16} />;
-    let label = 'Unverified — DeepGuard API key not connected';
+    let label = 'Pending DeepGuard verification';
 
     if (status === 'ai_generated') {
       icon = <ShieldAlert size={16} />;
@@ -86,7 +86,7 @@ export function PostCard({
           <span>{label}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {(status === 'unverified' || status === 'error') && currentUser && (
+          {(status === 'unverified' || status === 'error') && currentUser?.is_admin && (
             <button
               className="btn btn-ghost btn-sm"
               disabled={reverifying}

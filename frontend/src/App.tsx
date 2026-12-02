@@ -39,7 +39,12 @@ export default function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [showDeepGuard, setShowDeepGuard] = useState(false);
 
-  const loadDeepGuard = useCallback(async () => {
+  const loadDeepGuard = useCallback(async (isAdminUser = currentUser?.is_admin) => {
+    if (!isAdminUser) {
+      setDgConfig(null);
+      setDgStats(null);
+      return;
+    }
     try {
       const res = await api.getDeepGuardConfig();
       setDgConfig(res.config);
@@ -47,10 +52,12 @@ export default function App() {
     } catch {
       // ignore if backend not ready
     }
-  }, []);
+  }, [currentUser?.is_admin]);
 
-  const loadFeed = useCallback(async () => {
-    setLoading(true);
+  const loadFeed = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       if (selectedUsername) {
         const res = await api.getUserProfile(selectedUsername);
@@ -70,7 +77,9 @@ export default function App() {
     } catch {
       // ignore
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [selectedUsername, tab]);
 
@@ -79,19 +88,33 @@ export default function App() {
     if (token) {
       api
         .me()
-        .then(setCurrentUser)
+        .then((user) => {
+          setCurrentUser(user);
+          if (user?.is_admin) {
+            loadDeepGuard(true);
+          }
+        })
         .catch(() => setStoredToken(null));
     }
-    loadDeepGuard();
   }, [loadDeepGuard]);
 
   useEffect(() => {
-    loadFeed();
-  }, [loadFeed]);
+    loadFeed(false);
+    const intervalId = window.setInterval(() => {
+      loadFeed(true);
+      if (currentUser?.is_admin) {
+        loadDeepGuard(true);
+      }
+    }, 4000);
+    return () => window.clearInterval(intervalId);
+  }, [loadFeed, loadDeepGuard, currentUser?.is_admin]);
 
   const handleLogout = () => {
     setStoredToken(null);
     setCurrentUser(null);
+    setDgConfig(null);
+    setDgStats(null);
+    setShowDeepGuard(false);
     if (tab === 'following') setTab('all');
   };
 
@@ -208,13 +231,15 @@ export default function App() {
           </div>
 
           <div className="nav-actions">
-            <button
-              className={`pill-status ${dgConnected ? 'connected' : 'disconnected'}`}
-              onClick={() => setShowDeepGuard(true)}
-            >
-              {dgConnected ? <ShieldCheck size={15} /> : <KeyRound size={15} />}
-              {dgConnected ? 'DeepGuard Connected' : 'Paste DeepGuard API Key'}
-            </button>
+            {currentUser?.is_admin && (
+              <button
+                className={`pill-status ${dgConnected ? 'connected' : 'disconnected'}`}
+                onClick={() => setShowDeepGuard(true)}
+              >
+                {dgConnected ? <ShieldCheck size={15} /> : <KeyRound size={15} />}
+                {dgConnected ? 'Admin Panel · DeepGuard Connected' : 'Admin Panel · Set API Key'}
+              </button>
+            )}
 
             {currentUser ? (
               <>
@@ -380,44 +405,46 @@ export default function App() {
         </section>
 
         <aside className="sidebar">
-          <div className="card sidebar-card">
-            <div className="sidebar-title">
-              <ShieldAlert size={18} color="#818cf8" />
-              DeepGuard Protection
+          {currentUser?.is_admin && (
+            <div className="card sidebar-card">
+              <div className="sidebar-title">
+                <ShieldAlert size={18} color="#818cf8" />
+                Admin · DeepGuard Protection
+              </div>
+              <div className="stat-grid">
+                <div className="stat-box">
+                  <div className="stat-num">{dgStats?.total_posts ?? 0}</div>
+                  <div className="stat-label">Total Posts</div>
+                </div>
+                <div className="stat-box">
+                  <div className="stat-num" style={{ color: '#f87171' }}>
+                    {dgStats?.ai_flagged_posts ?? 0}
+                  </div>
+                  <div className="stat-label">AI-Flagged</div>
+                </div>
+                <div className="stat-box">
+                  <div className="stat-num" style={{ color: '#34d399' }}>
+                    {dgStats?.authentic_posts ?? 0}
+                  </div>
+                  <div className="stat-label">Authentic</div>
+                </div>
+                <div className="stat-box">
+                  <div className="stat-num" style={{ color: '#fbbf24' }}>
+                    {dgStats?.unverified_posts ?? 0}
+                  </div>
+                  <div className="stat-label">Unverified</div>
+                </div>
+              </div>
+              <button
+                className="btn btn-ghost"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={() => setShowDeepGuard(true)}
+              >
+                <KeyRound size={15} />
+                Configure DeepGuard API Key
+              </button>
             </div>
-            <div className="stat-grid">
-              <div className="stat-box">
-                <div className="stat-num">{dgStats?.total_posts ?? 0}</div>
-                <div className="stat-label">Total Posts</div>
-              </div>
-              <div className="stat-box">
-                <div className="stat-num" style={{ color: '#f87171' }}>
-                  {dgStats?.ai_flagged_posts ?? 0}
-                </div>
-                <div className="stat-label">AI-Flagged</div>
-              </div>
-              <div className="stat-box">
-                <div className="stat-num" style={{ color: '#34d399' }}>
-                  {dgStats?.authentic_posts ?? 0}
-                </div>
-                <div className="stat-label">Authentic</div>
-              </div>
-              <div className="stat-box">
-                <div className="stat-num" style={{ color: '#fbbf24' }}>
-                  {dgStats?.unverified_posts ?? 0}
-                </div>
-                <div className="stat-label">Unverified</div>
-              </div>
-            </div>
-            <button
-              className="btn btn-ghost"
-              style={{ width: '100%', justifyContent: 'center' }}
-              onClick={() => setShowDeepGuard(true)}
-            >
-              <KeyRound size={15} />
-              Configure DeepGuard API Key
-            </button>
-          </div>
+          )}
 
           <div className="card sidebar-card">
             <div className="sidebar-title">
@@ -466,6 +493,13 @@ export default function App() {
           onSuccess={(user) => {
             setCurrentUser(user);
             setShowAuth(false);
+            if (user?.is_admin) {
+              loadDeepGuard(true);
+              setShowDeepGuard(true);
+            } else {
+              setDgConfig(null);
+              setDgStats(null);
+            }
             loadFeed();
           }}
         />
@@ -482,14 +516,14 @@ export default function App() {
         />
       )}
 
-      {showDeepGuard && (
+      {showDeepGuard && currentUser?.is_admin && (
         <DeepGuardModal
           config={dgConfig}
           stats={dgStats}
-          isAuthenticated={Boolean(currentUser)}
+          isAuthenticated={Boolean(currentUser?.is_admin)}
           onClose={() => setShowDeepGuard(false)}
           onUpdated={async () => {
-            await loadDeepGuard();
+            await loadDeepGuard(true);
             await loadFeed();
           }}
         />

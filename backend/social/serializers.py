@@ -19,18 +19,21 @@ class UserSummarySerializer(serializers.ModelSerializer):
     following_count = serializers.SerializerMethodField()
     posts_count = serializers.SerializerMethodField()
     is_following = serializers.SerializerMethodField()
+    is_admin = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id',
             'username',
+            'email',
             'bio',
             'avatar_color',
             'followers_count',
             'following_count',
             'posts_count',
             'is_following',
+            'is_admin',
         ]
 
     def get_bio(self, obj):
@@ -53,6 +56,9 @@ class UserSummarySerializer(serializers.ModelSerializer):
         if not request or not request.user.is_authenticated or request.user == obj:
             return False
         return Follow.objects.filter(follower=request.user, following=obj).exists()
+
+    def get_is_admin(self, obj):
+        return bool(obj.is_staff or obj.is_superuser)
 
 
 class CommentSerializer(serializers.ModelSerializer):
